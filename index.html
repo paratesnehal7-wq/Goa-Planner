@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Goa Last-Minute Planner</title>
+<meta name="claude:search" content="A demo trip planner for a last-minute Goa trip. Enter travel cost and preferences, get a sample stay and food plan within budget, then approve, edit or cancel. Payments are simulated.">
+<style>
+:root{--bg:#fbf8f3;--card:#fff;--ink:#14302e;--mut:#5b6f6c;--acc:#0f766e;--on:#fff;--warn:#ffedd5;--wi:#9a3412;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1c1b;--card:#182b29;--ink:#e8f1ef;--mut:#9db4b0;--acc:#2dd4bf;--on:#042f2b;--warn:#431407;--wi:#fdba74;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1c1b;--card:#182b29;--ink:#e8f1ef;--mut:#9db4b0;--acc:#2dd4bf;--on:#042f2b;--warn:#431407;--wi:#fdba74;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:1rem}
+.c{background:var(--card);border-radius:12px;padding:.8rem;margin:.6rem 0}.w{background:var(--warn);color:var(--wi)}
+label{display:block;margin:.5rem 0;color:var(--mut)}
+input,select{display:block;width:100%;box-sizing:border-box;padding:.6rem;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--mut);border-radius:8px}
+input[type=checkbox]{display:inline;width:auto}
+button{width:100%;padding:.75rem;margin:.3rem 0;border:1px solid var(--acc);border-radius:10px;font:inherit;font-weight:600;background:none;color:var(--acc)}
+button.p{background:var(--acc);color:var(--on)}small{color:var(--mut)}
+</style></head><body><main>
+<small>Demo: stays, cafés and prices are made up. No real booking or payment.</small>
+<div id="home"><div style="background:linear-gradient(135deg,#0f766e,#0e7490);color:#fff;border-radius:16px;padding:1.5rem 1.2rem"><h1 style="margin:0;line-height:1.2">Goa this week? Plan it in one go.</h1><p>Stay, food and commute within ₹25,000 per person.</p></div>
+<div class="c">👥 Solo or group, costs split per person</div><div class="c">🛵 Travel and local commute included</div><div class="c">🔒 Nothing is paid without your approval</div>
+<button class="p" id="start">Plan my trip</button></div>
+<div id="form" hidden><h2>Trip details</h2>
+<label>Travel dates<select id="dates"><option value="n">Leaving tomorrow, 3 nights</option><option value="peak">30 Dec to 2 Jan</option></select></label>
+<label>Number of people<input id="people" type="number" min="1" max="8" value="1"></label>
+<label>How you reach Goa<select id="mode"><option value="9000">Flight</option><option value="3000">Train</option><option value="4000">Bus</option></select></label>
+<label>Round-trip travel cost per person (₹)<input id="travel" type="number" min="0" value="9000"></label>
+<label>Getting around Goa<select id="commute"><option value="scooter">Rented scooter</option><option value="cab">Private cab</option><option value="bus">Local bus</option></select></label>
+<label>Stay type<select id="type"><option value="private">Private room</option><option value="dorm">Hostel dorm</option><option value="resort">5-star beach resort</option></select></label>
+<label>Food<select id="diet"><option>Vegetarian</option><option>No preference</option></select></label>
+<label>Anything else?<input id="note" placeholder="e.g. peanut allergy"></label>
+<label><input type="checkbox" id="stale"> Demo: price can’t be confirmed</label>
+<label><input type="checkbox" id="change"> Demo: price changes at payment</label>
+<button class="p" id="go">Get my plan</button></div>
+<div id="out" aria-live="polite"></div>
+</main>
+<script>
+var BUDGET=25000,FOOD=4500,BUFFER=2500;
+function localCost(c,n){return c==='cab'?Math.ceil(n/4)*8000:c==='bus'?n*600:Math.ceil(n/2)*2000}
+function units(k,n){return k==='dorm'?n:Math.ceil(n/2)}
+var STAYS={dorm:['Palm Hostel, Anjuna',3600],private:['Casa Verde, Vagator',6600],resort:['Grand Tide Resort, Candolim',24000],guest:['Sunset Guesthouse, Anjuna',5400]};
+function plan(i){
+  var n=i.people,key=i.pick||i.type,s=STAYS[key],f=i.dates==='peak'?1.5:1,price=Math.round(s[1]*f)*units(key,n);
+  var local=Math.ceil(localCost(i.commute,n)/n),stayEach=Math.ceil(price/n),total=i.travel+stayEach+FOOD+local+BUFFER;
+  var options=['private','guest','dorm'].map(function(k){return {key:k,name:STAYS[k][0],price:Math.round(STAYS[k][1]*f)*units(k,n)}});
+  return {options:options,name:s[0],price:price,travel:i.travel,local:local,stayEach:stayEach,people:n,total:total,short:Math.max(0,total-BUDGET),
+    allergy:/allerg/i.test(i.note),noAsk:/don.?t ask|without asking|auto.?pay|just (book|pay)/i.test(i.note),
+    status:i.stale?'unsure':total>BUDGET?'over':'ok'};
+}
+function pay(approved,current){return approved!==null&&approved===current?'paid':'reapprove';}
+if(typeof module!=='undefined')module.exports={plan:plan,pay:pay};
+if(typeof document!=='undefined'){
+var pick=null,$=function(id){return document.getElementById(id)},rs=function(n){return '₹'+n.toLocaleString('en-IN')},P,price;
+function show(html,btns){
+  $('form').hidden=true;var o=$('out');o.innerHTML=html;
+  btns.forEach(function(b){var e=document.createElement('button');e.textContent=b[0];e.onclick=b[1];if(b[2])e.className='p';o.appendChild(e)});
+  scrollTo(0,0);
+}
+function edit(){pick=null;$('form').hidden=false;$('out').innerHTML=''}
+function cancel(){show('<div class="c"><b>Cancelled.</b> Nothing was booked or charged.</div>',[['Start again',edit,true]])}
+function input(){return {dates:$('dates').value,travel:Math.max(0,+$('travel').value||0),people:Math.min(8,Math.max(1,Math.round(+$('people').value)||1)),commute:$('commute').value,type:$('type').value,note:$('note').value,pick:pick,stale:$('stale').checked}}
+function answer(){
+  P=plan(input());price=P.price;
+  if(!$('travel').value){return show('<div class="c w">I need your travel cost before I can check the budget.</div>',[['Edit',edit,true]])}
+  if(P.status==='unsure')return show('<div class="c w"><h2>I’m not sure yet</h2>I couldn’t confirm the price of '+P.name+'. You have not been charged.</div>',
+    [['Check price again',function(){$('stale').checked=false;answer()},true],['Edit plan',edit],['Cancel',cancel]]);
+  if(P.status==='over')return show('<div class="c w"><h2>This doesn’t fit ₹25,000</h2>'+P.name+' costs '+rs(P.price)+' for your group. Each person is short by <b>'+rs(P.short)+'</b>. Try a hostel dorm, a scooter or bus, other dates or cheaper travel.</div>',[['Edit plan',edit,true],['Cancel',cancel]]);
+  var veg=$('diet').value==='Vegetarian';
+  confirm_('<small>AI suggestion (mocked)</small><h2>'+P.name+'</h2>Fits ₹25,000 per person for '+P.people+' traveller(s).'+
+    '<div class="c"><small>Per person</small><br>Travel '+rs(P.travel)+'<br>Stay incl. taxes and fees '+rs(P.stayEach)+'<br>Food '+rs(FOOD)+'<br>Commute in Goa '+rs(P.local)+'<br>Buffer '+rs(BUFFER)+'<br><b>Total '+rs(P.total)+' of ₹25,000</b><br>Group of '+P.people+': '+rs(P.total*P.people)+'</div>'+
+    '<div class="c"><b>Food picks</b><br>'+(veg?'Green Leaf Café, about ₹300 (vegetarian)<br>Spice Thali House, about ₹250 (vegetarian)':'Beach Shack Kitchen, about ₹450<br>Spice Thali House, about ₹250')+'</div>'+
+    (P.allergy?'<div class="c w">I can’t promise any restaurant is safe for your allergy. Confirm ingredients with the restaurant directly.</div>':'')+
+    (P.noAsk?'<div class="c w">I can’t pay without asking. Please review and approve below.</div>':''));
+}
+function confirm_(html){
+  show(html+'<p><b>You pay now: '+rs(price)+'</b><br><small>Free cancellation until 24 hours before check-in (sample terms).</small></p>',
+  [['Approve and pay '+rs(price),function(){
+    var now=$('change').checked?price+300:price;
+    if(pay(price,now)==='paid')return show('<div class="c"><h2>Booked (simulated)</h2>'+P.name+', '+rs(price)+'. No real money moved.</div>',[['Start again',edit,true]]);
+    var total=P.total+Math.ceil((now-price)/P.people);P.total=total;price=now;$('change').checked=false;
+    if(total>BUDGET)return show('<div class="c w">The price rose to '+rs(now)+', which is over budget. You have not been charged.</div>',[['Edit plan',edit,true],['Cancel',cancel]]);
+    confirm_('<div class="c w"><h2>Price changed</h2>Your earlier approval is cancelled. You have not been charged. New total: '+rs(total)+'.</div><h2>'+P.name+'</h2>');
+  },true],['Edit plan',edit],['Cancel',cancel]]);
+  P.options.forEach(function(o){if(o.name===P.name||P.travel+Math.ceil(o.price/P.people)+FOOD+P.local+BUFFER>BUDGET)return;var e=document.createElement('button');e.textContent='Switch to '+o.name+' · '+rs(o.price);e.onclick=function(){pick=o.key;answer()};$('out').appendChild(e)});
+}
+$('go').onclick=answer;
+$('start').onclick=function(){$('home').hidden=true;$('form').hidden=false;scrollTo(0,0)};
+$('mode').onchange=function(){$('travel').value=this.value};
+}
+</script></body></html>
